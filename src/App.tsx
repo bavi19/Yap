@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useConversation } from '@elevenlabs/react';
-import { AudioLines, Check, ChevronDown, Headphones, MessageCircle, Mic, MicOff, Plus, Square, X } from 'lucide-react';
+import { ChevronDown, Mic, MicOff, Square } from 'lucide-react';
 import { coachingContext, formatTime, microphoneError, sessionOptions, type Difficulty } from './session';
 
 type Transcript = { id: number; eventId: number; role: 'user' | 'agent'; text: string };
@@ -13,8 +13,7 @@ export default function App() {
   const [ending, setEnding] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [ended, setEnded] = useState(false);
-  const [helpOpen, setHelpOpen] = useState(false);
-  const [transcriptOpen, setTranscriptOpen] = useState(true);
+  const [transcriptOpen, setTranscriptOpen] = useState(false);
   const orbRef = useRef<HTMLDivElement>(null);
   const transcriptEnd = useRef<HTMLDivElement>(null);
   const starting = useRef(false);
@@ -58,7 +57,7 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, [connected]);
 
-  useEffect(() => { transcriptEnd.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' }); }, [messages]);
+  useEffect(() => { transcriptEnd.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' }); }, [messages, transcriptOpen]);
 
   useEffect(() => {
     if (!connected) return;
@@ -70,13 +69,6 @@ export default function App() {
   }, [connected, conversation.isSpeaking, conversation.getInputVolume, conversation.getOutputVolume]);
 
   useEffect(() => () => { generation.current += 1; }, []);
-  useEffect(() => {
-    if (!helpOpen) return;
-    const previous = document.activeElement as HTMLElement;
-    const dialog = document.querySelector<HTMLDialogElement>('dialog');
-    dialog?.showModal();
-    return () => { dialog?.close(); previous?.focus(); };
-  }, [helpOpen]);
 
   async function startSession() {
     if (starting.current || connected) return;
@@ -120,69 +112,60 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <header className="site-header flex items-center justify-between">
-        <a className="wordmark" href="/" aria-label="Yap home">yap<span className="logo-spark">✳</span></a>
-        <span className="header-note">A language is meant to be spoken.</span>
-        <button className="help-button flex items-center gap-2" onClick={() => setHelpOpen(true)}>How it works <Plus size={17} /></button>
+      <header className="site-header">
+        <a className="wordmark" href="/" aria-label="Yap home">yap<span aria-hidden="true">.</span></a>
+        <div className="level-setting">
+          <label htmlFor="difficulty">Level</label>
+          <div className="select-wrap">
+            <select id="difficulty" value={difficulty} disabled={locked} onChange={event => setDifficulty(event.target.value as Difficulty)}>
+              <option value="beginner">Beginner</option>
+              <option value="intermediate">Intermediate</option>
+              <option value="advanced">Advanced</option>
+            </select>
+            <ChevronDown size={16} aria-hidden="true" />
+          </div>
+        </div>
       </header>
 
       <main>
-        <section className="intro" aria-labelledby="headline">
-          <div className="intro-copy"><p className="eyebrow"><span className="tiny-wave"><AudioLines size={16} /></span> Your AI Spanish speaking partner</p>
-            <h1 id="headline">Stop studying.<br /><span>Start speaking.</span><svg className="headline-doodle" viewBox="0 0 95 75" aria-hidden="true"><path d="M15 57Q33 38 57 38M39 7l7 16M69 13l-5 15M88 39l-16 5" /></svg></h1>
-            <p className="intro-description">Practice in Spanish. Work it out in English.<br />A coach who meets you wherever you get stuck.</p>
+        <section className={`voice-space ${connected ? 'is-connected' : ''}`} aria-label="Spanish voice practice">
+          <div className="session-meta">
+            <span>{connected ? 'Live conversation' : ended ? 'Session complete' : 'Your Spanish speaking partner'}</span>
+            {(connected || ended) && <span className="session-time" aria-label="Session duration">{formatTime(seconds)}</span>}
           </div>
-          <div className="intro-aside"><span className="handwritten">Less overthinking,<br />más conversación.</span><svg viewBox="0 0 70 65" aria-hidden="true"><path d="M10 5C2 43 28 44 57 37m-11-9 13 9-11 12" /></svg></div>
-        </section>
-
-        <section className="practice-layout" aria-label="Spanish voice practice">
-          <aside className="setup-panel">
-            <div className="panel-heading"><span className="section-dot" /> Make it your conversation</div>
-            <fieldset disabled={locked} className="level-fieldset">
-              <legend>Your comfort zone</legend>
-              <div className="level-control flex" role="group" aria-label="Difficulty">
-                {(['beginner', 'intermediate', 'advanced'] as const).map((level, index) => <button key={level} aria-pressed={difficulty === level} className={`level-button ${difficulty === level ? 'selected' : ''}`} onClick={() => setDifficulty(level)}><span className="level-bars" aria-hidden="true">{Array.from({ length: index + 1 }, (_, i) => <i key={i} style={{ height: 6 + i * 4 }} />)}</span><span>{level[0].toUpperCase() + level.slice(1)}</span></button>)}
-              </div>
-              <p className="field-hint">{difficulty === 'beginner' ? 'Easy words. An unhurried pace. You’ve got this.' : difficulty === 'intermediate' ? 'Everyday Spanish, with room to stretch.' : 'Idioms, nuance, and a natural speaking pace.'}</p>
-            </fieldset>
-            <div className="bilingual-guide">
-              <div className="language-pair"><span>English</span><AudioLines size={20} aria-hidden="true" /><span>Español</span></div>
-              <h2>Two languages.<br />One conversation.</h2>
-              <p>Start wherever you are. Speak Spanish, ask a question in English, or mix the two. Yap helps you find the words and try them out loud.</p>
-              <div className="spoken-prompts"><span>Try saying…</span><p>“How do I say that in Spanish?”</p><p>“Can you walk me through it?”</p><p>“Let’s try that again, slower.”</p></div>
+          <div className="orb-stage">
+            <div ref={orbRef} className={`voice-orb ${speaking ? 'speaking' : connected && !muted ? 'listening' : ''}`} role="img" aria-label={connected ? speaking ? 'Yap is speaking' : muted ? 'Microphone muted' : 'Yap is listening' : 'Yap, your Spanish coach'}>
+              <div className="orb-face"><span className="orb-eye" /><span className="orb-eye" /><span className="orb-mouth" /></div>
             </div>
-            <div className="setup-footnote"><Headphones size={16} /><span>Headphones on. Inhibitions off.</span></div>
-          </aside>
-
-          <div className={`voice-panel ${connected ? 'is-connected' : ''}`}>
-            <div className="voice-topline flex items-center justify-between"><span className="session-chip"><span className={connected ? 'live-dot active' : 'live-dot'} />{connected ? 'Live conversation' : ended ? 'Session complete' : 'Ready when you are'}</span><span className="session-time" aria-label="Session duration">{formatTime(seconds)}</span></div>
-            <div className="orb-stage">
-              <span className="spanish-note">{connected ? speaking ? 'te escucho después' : 'te escucho' : '¡hola, tú!'}</span>
-              <div ref={orbRef} className={`voice-orb ${speaking ? 'speaking' : connected && !muted ? 'listening' : ''} ${busy ? 'connecting' : ''}`} role="img" aria-label={connected ? speaking ? 'Yap is speaking' : muted ? 'Microphone muted' : 'Yap is listening' : 'Yap, your Spanish coach'}><div className="orb-face"><span className="orb-eye" /><span className="orb-eye" /><span className="orb-mouth" /></div></div>
-              <span className="orb-star star-one" aria-hidden="true">✳</span><span className="orb-star star-two" aria-hidden="true">+</span>
-              <div className="orb-shadow" />
-            </div>
-            <div className="voice-copy"><h2>{connected ? muted ? 'Take your time.' : speaking ? 'Let’s work through it together.' : 'English or Spanish. I’m listening.' : ended ? 'Look at you, finding your words.' : 'Your next conversation starts here.'}</h2><p role="status">{statusText}</p></div>
-            {error && <div role="alert" className="error-message">{error}</div>}
-            <div className="session-controls flex items-center justify-center gap-3">
-              {connected && <button className={`mute-button ${muted ? 'muted' : ''}`} onClick={() => conversation.setMuted(!muted)} aria-label={muted ? 'Unmute microphone' : 'Mute microphone'} aria-pressed={muted}>{muted ? <MicOff size={20} /> : <Mic size={20} />}</button>}
-              <button className={`primary-button flex items-center justify-center gap-3 ${connected ? 'end-button' : ''}`} disabled={busy || ending || conversation.status === 'connecting'} onClick={connected ? endSession : startSession}>{connected ? <Square size={15} fill="currentColor" /> : <Mic size={19} />}{ending ? 'Ending session…' : busy || conversation.status === 'connecting' ? 'Connecting…' : connected ? 'End conversation' : ended ? 'Speak some more' : 'Let’s talk'}</button>
-            </div>
-            <p className="microphone-note">{connected ? 'Stuck? Ask in English. We’ll find the Spanish together.' : 'Allow your microphone. Start in English or Spanish.'}</p>
-            {!connected && !busy && <p className="service-note">Voice is processed by ElevenLabs. Conversations may be recorded.</p>}
-            <div className="voice-bottom"><span><span className="small-check"><Check size={12} /></span> Mistakes welcome here.</span><span>Powered by ElevenLabs</span></div>
+          </div>
+          <div className="voice-copy">
+            <h1>{connected ? muted ? 'Take your time' : speaking ? 'Let’s work through it' : 'I’m listening' : ended ? 'A little more confident' : 'Stop studying. Start speaking.'}</h1>
+            <p role="status">{connected || busy || ending || conversation.status === 'connecting' ? statusText : 'Speak Spanish. Switch to English whenever you need help.'}</p>
+          </div>
+          {error && <div role="alert" className="error-message">{error}</div>}
+          <div className="session-controls">
+            {connected && <button className={`mute-button ${muted ? 'muted' : ''}`} onClick={() => conversation.setMuted(!muted)} aria-label={muted ? 'Unmute microphone' : 'Mute microphone'} aria-pressed={muted}>{muted ? <MicOff size={18} /> : <Mic size={18} />}</button>}
+            <button className={`primary-button ${connected ? 'end-button' : ''}`} disabled={busy || ending || conversation.status === 'connecting'} onClick={connected ? endSession : startSession}>
+              {connected ? <Square size={16} fill="currentColor" /> : <Mic size={18} />}
+              {ending ? 'Ending session…' : busy || conversation.status === 'connecting' ? 'Connecting…' : connected ? 'End conversation' : ended ? 'Speak some more' : 'Let’s talk'}
+            </button>
           </div>
         </section>
 
-        <section className="transcript-panel" aria-labelledby="transcript-title">
-          <button className="transcript-toggle flex items-center justify-between" aria-expanded={transcriptOpen} aria-controls="transcript-content" onClick={() => setTranscriptOpen(value => !value)}><span className="flex items-center gap-3"><MessageCircle size={19} /><h2 id="transcript-title">The conversation</h2><span className="transcript-tag">Live transcript</span></span><ChevronDown size={19} className={transcriptOpen ? 'chevron-open' : ''} /></button>
-          {transcriptOpen && <div id="transcript-content">{messages.length ? <div className="transcript-messages" role="log" aria-live="polite" aria-relevant="additions text">{messages.map(message => <div className={`transcript-message ${message.role}`} key={message.id}><span className="speaker-avatar">{message.role === 'user' ? <Mic size={14} /> : 'y'}</span><div><strong>{message.role === 'user' ? 'You' : 'Yap'}</strong><p>{message.text}</p></div></div>)}<div ref={transcriptEnd} /></div> : <div className="transcript-empty"><span className="empty-icon"><AudioLines size={22} /></span><p>Your words will land here.<span>Follow along as you speak. Yap’s spoken corrections appear here, too.</span></p><span className="empty-aside">No script. Just you.</span></div>}</div>}
+        <section className="transcript-panel" aria-label="Conversation transcript">
+          <button className="transcript-toggle" aria-expanded={transcriptOpen} aria-controls="transcript-content" onClick={() => setTranscriptOpen(value => !value)}>
+            <span>Transcript{messages.length > 0 && <span className="message-count">{messages.length}</span>}</span>
+            <ChevronDown size={16} className={transcriptOpen ? 'chevron-open' : ''} />
+          </button>
+          {transcriptOpen && <div id="transcript-content">
+            {messages.length ? <div className="transcript-messages" role="log" aria-live="polite" aria-relevant="additions text">
+              {messages.map(message => <div className={`transcript-message ${message.role}`} key={message.id}><strong>{message.role === 'user' ? 'You' : 'Yap'}</strong><p>{message.text}</p></div>)}
+              <div ref={transcriptEnd} />
+            </div> : <p className="transcript-empty">Your conversation and spoken corrections will appear here.</p>}
+          </div>}
         </section>
-        <section className="conversation-tip"><span className="tip-label">A little nudge</span><p>Start with “Help me introduce myself in Spanish.” We’ll take it one phrase at a time.</p></section>
       </main>
-      <footer className="site-footer flex items-center justify-between"><span>Small talk. Big possibilities.</span><span>Made for the beautifully imperfect learner. <span className="footer-flower" aria-hidden="true">✳</span></span></footer>
-
-      {helpOpen && <dialog className="help-dialog" onCancel={() => setHelpOpen(false)} onClick={event => { if (event.target === event.currentTarget) setHelpOpen(false); }}><div className="dialog-heading"><span className="wordmark">yap<span className="logo-spark">✳</span></span><button aria-label="Close how it works" className="close-button" onClick={() => setHelpOpen(false)}><X size={21} /></button></div><h2>A conversation, not a test.</h2><ol><li><strong>Find your starting point.</strong><p>Pick a difficulty. You can talk about anything and switch languages whenever you need.</p></li><li><strong>Say hola.</strong><p>Tap “Let’s talk” and allow your microphone. Start in English, Spanish, or a mix of both.</p></li><li><strong>Work it out together.</strong><p>Ask for an English explanation, a translation, or a slower walkthrough. Yap breaks it down, helps you try the Spanish aloud, and keeps the conversation moving.</p></li></ol><p className="dialog-note">Your audio is sent to ElevenLabs to power the conversation and may be recorded under the agent’s settings. Transcripts stay on this page until you start a new session or reload. Use headphones for the clearest conversation.</p><button className="primary-button" onClick={() => setHelpOpen(false)}>Got it. Vamos.</button></dialog>}
+      <footer className="site-footer">Voice processed by ElevenLabs. Conversations may be recorded.</footer>
     </div>
   );
 }

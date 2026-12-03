@@ -4,6 +4,8 @@
 
 A real-time, voice-to-voice Spanish coach built with React, TypeScript, Vite, Tailwind CSS, and `@elevenlabs/react`. No chat input, canned conversations, or simulated coaching responses.
 
+The interface centers on the Yap voice orb and session controls. Difficulty lives in a compact header selector; the live transcript is collapsed by default. There is no setup sidebar or scene picker. Speak English or Spanish to get explanations and guided practice within the same conversation.
+
 ## Run locally
 
 Requires Node.js 22.12+ (Node 24 recommended).

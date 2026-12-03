@@ -28,9 +28,21 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('voice sessions', () => {
+  it('keeps the voice interface focused and the transcript collapsed until opened', () => {
+    render(<App />);
+    expect(screen.queryByText('Set the scene')).not.toBeInTheDocument();
+    expect(screen.queryByText('Two languages.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+    const transcript = screen.getByRole('button', { name: 'Transcript' });
+    expect(transcript).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('Your conversation and spoken corrections will appear here.')).not.toBeInTheDocument();
+    fireEvent.click(transcript);
+    expect(transcript).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Your conversation and spoken corrections will appear here.')).toBeInTheDocument();
+  });
   it('requests the microphone, releases the permission stream, and starts WebRTC with selected variables', async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Level' }), { target: { value: 'advanced' } });
     fireEvent.click(screen.getByRole('button', { name: 'Let’s talk' }));
     await waitFor(() => expect(sdk.startSession).toHaveBeenCalledWith(expect.objectContaining({ connectionType: 'webrtc', dynamicVariables: { difficulty: 'advanced', scenario: expect.stringContaining('English explanations and Spanish practice') } })));
     expect(stopTrack).toHaveBeenCalled();
@@ -85,7 +97,7 @@ describe('voice sessions', () => {
   it('locks session settings, supports mute and end, and renders actual transcript events without duplicating updates', () => {
     sdk.status = 'connected';
     render(<App />);
-    expect(screen.getByRole('button', { name: 'Advanced' })).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: 'Level' })).toBeDisabled();
     expect(screen.queryByText('Set the scene')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Mute microphone' }));
     expect(sdk.setMuted).toHaveBeenCalledWith(true);
@@ -94,6 +106,7 @@ describe('voice sessions', () => {
       sdk.callbacks.onMessage?.({ source: 'ai', role: 'agent', message: 'Un café. Café is masculine.', event_id: 2 });
       sdk.callbacks.onMessage?.({ source: 'ai', role: 'agent', message: 'Un café. Café is masculine.', event_id: 2 });
     });
+    fireEvent.click(screen.getByRole('button', { name: /Transcript/ }));
     expect(screen.getByText('Yo quiero una café.')).toBeInTheDocument();
     expect(screen.getAllByText('Un café. Café is masculine.')).toHaveLength(1);
     act(() => sdk.callbacks.onAgentResponseCorrection?.({ original_agent_response: 'Un café. Café is masculine.', corrected_agent_response: 'Se dice un café. ¿Con leche?', event_id: 2 }));
