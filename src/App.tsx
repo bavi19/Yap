@@ -1,14 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useConversation } from '@elevenlabs/react';
-import { AudioLines, Check, ChevronDown, Coffee, Compass, Headphones, MessageCircle, Mic, MicOff, Plus, Square, Utensils, X } from 'lucide-react';
-import { coachingContext, formatTime, microphoneError, scenarios, sessionOptions, type Difficulty, type Scenario } from './session';
+import { AudioLines, Check, ChevronDown, Headphones, MessageCircle, Mic, MicOff, Plus, Square, X } from 'lucide-react';
+import { coachingContext, formatTime, microphoneError, sessionOptions, type Difficulty } from './session';
 
 type Transcript = { id: number; eventId: number; role: 'user' | 'agent'; text: string };
-const scenarioIcons = { cafe: Coffee, restaurant: Utensils, travel: Compass, casual: MessageCircle };
 
 export default function App() {
   const [difficulty, setDifficulty] = useState<Difficulty>('beginner');
-  const [scenario, setScenario] = useState<Scenario>('cafe');
   const [messages, setMessages] = useState<Transcript[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -50,7 +48,6 @@ export default function App() {
   });
   const connected = conversation.status === 'connected';
   const locked = busy || connected || conversation.status === 'connecting' || ending;
-  const selectedScenario = scenarios.find(item => item.id === scenario)!;
   const speaking = connected && conversation.isSpeaking;
   const muted = conversation.isMuted;
   const statusText = ending ? 'Finishing up…' : busy || conversation.status === 'connecting' ? 'Making the connection…' : connected ? muted ? 'Microphone paused' : speaking ? 'Yap is speaking…' : 'Yap is listening…' : ended ? 'A little practice. A little progress.' : 'A little courage. A lot of conversation.';
@@ -97,11 +94,11 @@ export default function App() {
       permissionStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
       permissionStream.getTracks().forEach(track => track.stop());
       if (generation.current !== attempt) return;
-      contextRef.current = coachingContext(difficulty, scenario);
+      contextRef.current = coachingContext(difficulty);
       setMessages([]);
       setSeconds(0);
       setEnded(false);
-      await conversation.startSession(sessionOptions(difficulty, scenario));
+      await conversation.startSession(sessionOptions(difficulty));
       if (generation.current !== attempt) await conversation.endSession();
     } catch (cause) {
       setError(microphoneError(cause));
@@ -133,7 +130,7 @@ export default function App() {
         <section className="intro" aria-labelledby="headline">
           <div className="intro-copy"><p className="eyebrow"><span className="tiny-wave"><AudioLines size={16} /></span> Your AI Spanish speaking partner</p>
             <h1 id="headline">Stop studying.<br /><span>Start speaking.</span><svg className="headline-doodle" viewBox="0 0 95 75" aria-hidden="true"><path d="M15 57Q33 38 57 38M39 7l7 16M69 13l-5 15M88 39l-16 5" /></svg></h1>
-            <p className="intro-description">Real conversations. Gentle corrections.<br />A more confident you, one <em>hola</em> at a time.</p>
+            <p className="intro-description">Practice in Spanish. Work it out in English.<br />A coach who meets you wherever you get stuck.</p>
           </div>
           <div className="intro-aside"><span className="handwritten">Less overthinking,<br />más conversación.</span><svg viewBox="0 0 70 65" aria-hidden="true"><path d="M10 5C2 43 28 44 57 37m-11-9 13 9-11 12" /></svg></div>
         </section>
@@ -148,12 +145,12 @@ export default function App() {
               </div>
               <p className="field-hint">{difficulty === 'beginner' ? 'Easy words. An unhurried pace. You’ve got this.' : difficulty === 'intermediate' ? 'Everyday Spanish, with room to stretch.' : 'Idioms, nuance, and a natural speaking pace.'}</p>
             </fieldset>
-            <fieldset disabled={locked} className="scenario-fieldset">
-              <legend>Set the scene</legend>
-              <div className="scenario-list">
-                {scenarios.map(item => { const Icon = scenarioIcons[item.id]; return <button key={item.id} className={`scenario-card ${scenario === item.id ? 'selected' : ''}`} aria-pressed={scenario === item.id} onClick={() => setScenario(item.id)}><span className={`scenario-icon ${item.id}`}><Icon size={21} strokeWidth={1.7} /></span><span className="scenario-label"><strong>{item.name}</strong><span>{item.description}</span></span><span className="selection-circle">{scenario === item.id && <Check size={12} strokeWidth={3} />}</span></button>; })}
-              </div>
-            </fieldset>
+            <div className="bilingual-guide">
+              <div className="language-pair"><span>English</span><AudioLines size={20} aria-hidden="true" /><span>Español</span></div>
+              <h2>Two languages.<br />One conversation.</h2>
+              <p>Start wherever you are. Speak Spanish, ask a question in English, or mix the two. Yap helps you find the words and try them out loud.</p>
+              <div className="spoken-prompts"><span>Try saying…</span><p>“How do I say that in Spanish?”</p><p>“Can you walk me through it?”</p><p>“Let’s try that again, slower.”</p></div>
+            </div>
             <div className="setup-footnote"><Headphones size={16} /><span>Headphones on. Inhibitions off.</span></div>
           </aside>
 
@@ -165,13 +162,13 @@ export default function App() {
               <span className="orb-star star-one" aria-hidden="true">✳</span><span className="orb-star star-two" aria-hidden="true">+</span>
               <div className="orb-shadow" />
             </div>
-            <div className="voice-copy"><h2>{connected ? muted ? 'Take your time.' : speaking ? 'A little Spanish, coming your way.' : 'Go on. You’ve got this.' : ended ? 'Look at you, speaking Spanish.' : 'Your next conversation starts here.'}</h2><p role="status">{statusText}</p></div>
+            <div className="voice-copy"><h2>{connected ? muted ? 'Take your time.' : speaking ? 'Let’s work through it together.' : 'English or Spanish. I’m listening.' : ended ? 'Look at you, finding your words.' : 'Your next conversation starts here.'}</h2><p role="status">{statusText}</p></div>
             {error && <div role="alert" className="error-message">{error}</div>}
             <div className="session-controls flex items-center justify-center gap-3">
               {connected && <button className={`mute-button ${muted ? 'muted' : ''}`} onClick={() => conversation.setMuted(!muted)} aria-label={muted ? 'Unmute microphone' : 'Mute microphone'} aria-pressed={muted}>{muted ? <MicOff size={20} /> : <Mic size={20} />}</button>}
               <button className={`primary-button flex items-center justify-center gap-3 ${connected ? 'end-button' : ''}`} disabled={busy || ending || conversation.status === 'connecting'} onClick={connected ? endSession : startSession}>{connected ? <Square size={15} fill="currentColor" /> : <Mic size={19} />}{ending ? 'Ending session…' : busy || conversation.status === 'connecting' ? 'Connecting…' : connected ? 'End conversation' : ended ? 'Speak some more' : 'Let’s talk'}</button>
             </div>
-            <p className="microphone-note">{connected ? 'Just speak naturally. Yap takes care of the rest.' : 'Allow your microphone. Bring your imperfect Spanish.'}</p>
+            <p className="microphone-note">{connected ? 'Stuck? Ask in English. We’ll find the Spanish together.' : 'Allow your microphone. Start in English or Spanish.'}</p>
             {!connected && !busy && <p className="service-note">Voice is processed by ElevenLabs. Conversations may be recorded.</p>}
             <div className="voice-bottom"><span><span className="small-check"><Check size={12} /></span> Mistakes welcome here.</span><span>Powered by ElevenLabs</span></div>
           </div>
@@ -179,13 +176,13 @@ export default function App() {
 
         <section className="transcript-panel" aria-labelledby="transcript-title">
           <button className="transcript-toggle flex items-center justify-between" aria-expanded={transcriptOpen} aria-controls="transcript-content" onClick={() => setTranscriptOpen(value => !value)}><span className="flex items-center gap-3"><MessageCircle size={19} /><h2 id="transcript-title">The conversation</h2><span className="transcript-tag">Live transcript</span></span><ChevronDown size={19} className={transcriptOpen ? 'chevron-open' : ''} /></button>
-          {transcriptOpen && <div id="transcript-content">{messages.length ? <div className="transcript-messages" role="log" aria-live="polite" aria-relevant="additions text">{messages.map(message => <div className={`transcript-message ${message.role}`} key={message.id}><span className="speaker-avatar">{message.role === 'user' ? <Mic size={14} /> : 'y'}</span><div><strong>{message.role === 'user' ? 'You' : 'Yap'}</strong><p lang={message.role === 'user' ? 'es' : undefined}>{message.text}</p></div></div>)}<div ref={transcriptEnd} /></div> : <div className="transcript-empty"><span className="empty-icon"><AudioLines size={22} /></span><p>Your words will land here.<span>Follow along as you speak. Yap’s spoken corrections appear here, too.</span></p><span className="empty-aside">No script. Just you.</span></div>}</div>}
+          {transcriptOpen && <div id="transcript-content">{messages.length ? <div className="transcript-messages" role="log" aria-live="polite" aria-relevant="additions text">{messages.map(message => <div className={`transcript-message ${message.role}`} key={message.id}><span className="speaker-avatar">{message.role === 'user' ? <Mic size={14} /> : 'y'}</span><div><strong>{message.role === 'user' ? 'You' : 'Yap'}</strong><p>{message.text}</p></div></div>)}<div ref={transcriptEnd} /></div> : <div className="transcript-empty"><span className="empty-icon"><AudioLines size={22} /></span><p>Your words will land here.<span>Follow along as you speak. Yap’s spoken corrections appear here, too.</span></p><span className="empty-aside">No script. Just you.</span></div>}</div>}
         </section>
-        <section className="conversation-tip"><span className="tip-label">A little nudge</span><p>{selectedScenario.opening} <span lang="es">“{selectedScenario.spanish}”</span></p></section>
+        <section className="conversation-tip"><span className="tip-label">A little nudge</span><p>Start with “Help me introduce myself in Spanish.” We’ll take it one phrase at a time.</p></section>
       </main>
       <footer className="site-footer flex items-center justify-between"><span>Small talk. Big possibilities.</span><span>Made for the beautifully imperfect learner. <span className="footer-flower" aria-hidden="true">✳</span></span></footer>
 
-      {helpOpen && <dialog className="help-dialog" onCancel={() => setHelpOpen(false)} onClick={event => { if (event.target === event.currentTarget) setHelpOpen(false); }}><div className="dialog-heading"><span className="wordmark">yap<span className="logo-spark">✳</span></span><button aria-label="Close how it works" className="close-button" onClick={() => setHelpOpen(false)}><X size={21} /></button></div><h2>A conversation, not a test.</h2><ol><li><strong>Find your starting point.</strong><p>Pick a difficulty and a scene. Settings stay fixed during a conversation.</p></li><li><strong>Say hola.</strong><p>Tap “Let’s talk” and allow your microphone. Yap listens and answers aloud in Spanish.</p></li><li><strong>Make a few mistakes.</strong><p>Yap gives a corrected phrase, briefly explains it, and keeps the conversation moving. Ask “¿Puedes repetir?” whenever you need.</p></li></ol><p className="dialog-note">Your audio is sent to ElevenLabs to power the conversation and may be recorded under the agent’s settings. Transcripts stay on this page until you start a new session or reload. Use headphones for the clearest conversation.</p><button className="primary-button" onClick={() => setHelpOpen(false)}>Got it. Vamos.</button></dialog>}
+      {helpOpen && <dialog className="help-dialog" onCancel={() => setHelpOpen(false)} onClick={event => { if (event.target === event.currentTarget) setHelpOpen(false); }}><div className="dialog-heading"><span className="wordmark">yap<span className="logo-spark">✳</span></span><button aria-label="Close how it works" className="close-button" onClick={() => setHelpOpen(false)}><X size={21} /></button></div><h2>A conversation, not a test.</h2><ol><li><strong>Find your starting point.</strong><p>Pick a difficulty. You can talk about anything and switch languages whenever you need.</p></li><li><strong>Say hola.</strong><p>Tap “Let’s talk” and allow your microphone. Start in English, Spanish, or a mix of both.</p></li><li><strong>Work it out together.</strong><p>Ask for an English explanation, a translation, or a slower walkthrough. Yap breaks it down, helps you try the Spanish aloud, and keeps the conversation moving.</p></li></ol><p className="dialog-note">Your audio is sent to ElevenLabs to power the conversation and may be recorded under the agent’s settings. Transcripts stay on this page until you start a new session or reload. Use headphones for the clearest conversation.</p><button className="primary-button" onClick={() => setHelpOpen(false)}>Got it. Vamos.</button></dialog>}
     </div>
   );
 }

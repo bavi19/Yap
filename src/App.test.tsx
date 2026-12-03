@@ -31,15 +31,15 @@ describe('voice sessions', () => {
   it('requests the microphone, releases the permission stream, and starts WebRTC with selected variables', async () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
-    fireEvent.click(screen.getByRole('button', { name: /Out exploring/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Let’s talk' }));
-    await waitFor(() => expect(sdk.startSession).toHaveBeenCalledWith(expect.objectContaining({ connectionType: 'webrtc', dynamicVariables: { difficulty: 'advanced', scenario: 'travel' } })));
+    await waitFor(() => expect(sdk.startSession).toHaveBeenCalledWith(expect.objectContaining({ connectionType: 'webrtc', dynamicVariables: { difficulty: 'advanced', scenario: expect.stringContaining('English explanations and Spanish practice') } })));
     expect(stopTrack).toHaveBeenCalled();
     expect(getUserMedia).toHaveBeenCalledTimes(1);
     expect(sdk.setMuted).not.toHaveBeenCalled();
     sdk.status = 'connected';
     act(() => sdk.callbacks.onConnect?.({ conversationId: 'real-session' }));
-    expect(sdk.sendContextualUpdate).toHaveBeenCalledWith(expect.stringContaining('advanced difficulty and the travel scenario'));
+    expect(sdk.sendContextualUpdate).toHaveBeenCalledWith(expect.stringContaining('advanced difficulty'));
+    expect(sdk.sendContextualUpdate).toHaveBeenCalledWith(expect.stringContaining('Switch naturally between English explanations and Spanish practice'));
   });
 
   it('shows actionable permission errors without attempting a connection', async () => {
@@ -86,7 +86,7 @@ describe('voice sessions', () => {
     sdk.status = 'connected';
     render(<App />);
     expect(screen.getByRole('button', { name: 'Advanced' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /At the café/ })).toBeDisabled();
+    expect(screen.queryByText('Set the scene')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Mute microphone' }));
     expect(sdk.setMuted).toHaveBeenCalledWith(true);
     act(() => {
@@ -112,12 +112,19 @@ describe('voice sessions', () => {
 
 describe('session helpers', () => {
   it('uses the supplied agent and WebRTC without an API key', () => {
-    expect(sessionOptions('beginner', 'cafe')).toEqual({ agentId: 'agent_8801m8ytznb2f4sr4w1f3dcn7b1m', connectionType: 'webrtc', dynamicVariables: { difficulty: 'beginner', scenario: 'cafe' } });
+    expect(sessionOptions('beginner')).toEqual({ agentId: 'agent_8801m8ytznb2f4sr4w1f3dcn7b1m', connectionType: 'webrtc', dynamicVariables: { difficulty: 'beginner', scenario: expect.stringContaining('Follow the learner’s topic') } });
   });
   it('provides different coaching instructions for each level', () => {
-    expect(coachingContext('beginner', 'cafe')).toContain('simple vocabulary');
-    expect(coachingContext('intermediate', 'restaurant')).toContain('everyday Spanish');
-    expect(coachingContext('advanced', 'travel')).toContain('idiomatic Spanish');
+    expect(coachingContext('beginner')).toContain('simple vocabulary');
+    expect(coachingContext('intermediate')).toContain('everyday Spanish');
+    expect(coachingContext('advanced')).toContain('idiomatic Spanish');
+  });
+  it.each(['beginner', 'intermediate', 'advanced'] as const)('allows English guidance and mixed-language speech at %s level', level => {
+    const context = coachingContext(level);
+    expect(context).toContain('English, Spanish, or mix both at any time');
+    expect(context).toContain('one small step at a time');
+    expect(context).toContain('Never insist on Spanish-only answers');
+    expect(context).toContain('do not impose a scene or role-play');
   });
   it('handles missing and busy microphones', () => {
     expect(microphoneError(new DOMException('', 'NotFoundError'))).toContain('No microphone');

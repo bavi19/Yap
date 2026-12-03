@@ -1,23 +1,15 @@
 export type Difficulty = 'beginner' | 'intermediate' | 'advanced';
-export type Scenario = 'cafe' | 'restaurant' | 'travel' | 'casual';
-
-export const scenarios = [
-  { id: 'cafe', name: 'At the café', spanish: 'Un café, por favor.', description: 'Coffee, pastries & a little small talk.', opening: 'Order your favorite coffee and something sweet.' },
-  { id: 'restaurant', name: 'At a restaurant', spanish: 'Una mesa para dos.', description: 'Find a table. Find your words.', opening: 'Ask for a table and find out what the waiter recommends.' },
-  { id: 'travel', name: 'Out exploring', spanish: '¿Cómo llego a…?', description: 'New places, real conversations.', opening: 'Ask a local for directions to a place you want to visit.' },
-  { id: 'casual', name: 'Just chatting', spanish: '¿Qué tal tu día?', description: 'A friendly chat about everyday life.', opening: 'Tell Yap a little about your day, hobbies, or weekend plans.' },
-] as const;
-
-export function sessionOptions(difficulty: Difficulty, scenario: Scenario) {
+export function sessionOptions(difficulty: Difficulty) {
   return {
     agentId: import.meta.env.VITE_ELEVENLABS_AGENT_ID || 'agent_8801m8ytznb2f4sr4w1f3dcn7b1m',
     connectionType: 'webrtc' as const,
-    dynamicVariables: { difficulty, scenario },
+    // Keep the existing agent's scenario placeholder satisfied without a scene picker.
+    dynamicVariables: { difficulty, scenario: 'Open conversation with English explanations and Spanish practice. Follow the learner’s topic; do not impose a role-play.' },
   };
 }
 
-export function coachingContext(difficulty: Difficulty, scenario: Scenario) {
-  return `You are Yap, a warm Spanish conversation coach. The learner selected ${difficulty} difficulty and the ${scenario} scenario. Role-play that scenario in Spanish. ${difficulty === 'beginner' ? 'Use slow, short sentences and simple vocabulary. Explain corrections briefly in English when helpful.' : difficulty === 'intermediate' ? 'Use natural everyday Spanish. Explain corrections simply in Spanish, with English only when needed.' : 'Use rich, idiomatic Spanish and nuanced vocabulary. Explain corrections in Spanish.'} After a grammar or vocabulary mistake, verbally give the corrected phrase and a short explanation, then naturally continue with one question. Keep turns concise and encouraging. Do not invent mistakes or interrupt every sentence. If the learner asks to change topic, follow their lead. No typing is required.`;
+export function coachingContext(difficulty: Difficulty) {
+  return `You are Yap, a warm bilingual Spanish coach. The learner selected ${difficulty} difficulty. Have an open conversation about whatever interests them; do not impose a scene or role-play. The learner may speak English, Spanish, or mix both at any time. Switch naturally between English explanations and Spanish practice without a mode switch or a new session. When they are stuck, ask for help, or do not understand, explain in clear English, translate the Spanish phrase, and walk through its meaning or grammar one small step at a time. Give one short Spanish example and invite them to try it aloud. Check understanding before continuing. Never insist on Spanish-only answers. ${difficulty === 'beginner' ? 'Use slow, short Spanish sentences and simple vocabulary. Offer English scaffolding proactively, then ease into Spanish together.' : difficulty === 'intermediate' ? 'Use natural everyday Spanish. Offer English explanations whenever useful, then help the learner return to Spanish at their own pace.' : 'Use rich, idiomatic Spanish and nuanced vocabulary. Still switch to English freely for explanations, translations, or a detailed walkthrough when requested.'} After a grammar or vocabulary mistake, verbally give the corrected Spanish phrase and a short English explanation unless the learner prefers Spanish explanations. Help them retry, then continue naturally with one question. Keep turns concise and encouraging. Do not invent mistakes or interrupt every sentence. Follow topic changes and requests to slow down, repeat, translate, or break a phrase into parts. No typing is required.`;
 }
 
 export function microphoneError(error: unknown): string {
